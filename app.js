@@ -24,6 +24,41 @@
 
   const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let toastTimer;
+  const phaseKey = () => (S.state ? S.state.step : null);
+  // Confirmação dentro da página: o confirm() nativo é bloqueado em alguns navegadores embutidos
+  // (link aberto dentro de outro app) e a pergunta some sem a pessoa conseguir responder.
+  // A resposta só vale para o momento da pergunta: se a partida andou enquanto a caixa estava
+  // aberta, o "Sim" não faz nada (a ação sairia carimbada com a fase nova).
+  // anyPhase: perguntas que não dependem da fase (sair, tirar alguém, coisas só deste celular).
+  function ask(message, okLabel = 'Sim', { anyPhase = false } = {}) {
+    const at = phaseKey();
+    return new Promise((resolve) => {
+      const d = document.createElement('dialog');
+      if (typeof d.showModal !== 'function') return resolve(confirm(message)); // navegador sem <dialog>
+      d.className = 'ask-dialog';
+      d.innerHTML = '<p class="ask-msg"></p><div class="ask-actions"><button class="btn btn-line" type="button" value="no">Cancelar</button><button class="btn btn-go" type="button" value="yes"></button></div>';
+      d.querySelector('.ask-msg').textContent = message;
+      d.querySelector('[value=yes]').textContent = okLabel;
+      d.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) return d.close(b.value);
+        const r = d.getBoundingClientRect();
+        const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (!inside) d.close('no'); // tocou fora da caixa
+      });
+      d.addEventListener('close', () => {
+        d.remove();
+        const yes = d.returnValue === 'yes';
+        const moved = !anyPhase && phaseKey() !== at;
+        if (yes && moved) toast('A partida andou enquanto você decidia. Confira e tente de novo.');
+        resolve(yes && !moved);
+      });
+      document.body.append(d);
+      d.showModal();
+      d.querySelector('[value=no]').focus(); // Enter sem querer não confirma nada destrutivo
+    });
+  }
+
   function toast(msg) {
     $toast.textContent = msg;
     $toast.classList.add('show');
@@ -487,7 +522,7 @@
         break;
       }
       case 'leave': {
-        if (!confirm('Sair desta sala?')) return;
+        if (!(await ask('Sair desta sala?', 'Sim', { anyPhase: true }))) return;
         const room = S.room;
         S.room = null;
         try { room.leave(); } catch { /* já tinha saído */ }
@@ -508,7 +543,7 @@
         const p = st.players.find((x) => x.id === el.dataset.id);
         if (!p) return;
         const yes = el.dataset.vote === 'true';
-        if (yes && !confirm(`Votar para tirar ${p.name} da sala?`)) return;
+        if (yes && !(await ask(`Votar para tirar ${p.name} da sala?`))) return;
         try {
           if (S.room.voteKick(p.id, yes)) toast(`${p.name} saiu da sala.`);
         } catch (err) {
@@ -553,7 +588,7 @@
         act('vote', { target: el.dataset.id });
         break;
       case 'closeVote':
-        if (confirm('Encerrar a votação com os votos que já tem?')) act('closeVote');
+        if (await ask('Encerrar a votação com os votos que já tem?')) act('closeVote');
         break;
       default:
         act(a);

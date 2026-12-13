@@ -45,6 +45,41 @@
   };
   const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let toastTimer;
+  const phaseKey = () => null; // um celular só: nada muda enquanto a caixa está aberta
+  // Confirmação dentro da página: o confirm() nativo é bloqueado em alguns navegadores embutidos
+  // (link aberto dentro de outro app) e a pergunta some sem a pessoa conseguir responder.
+  // A resposta só vale para o momento da pergunta: se a partida andou enquanto a caixa estava
+  // aberta, o "Sim" não faz nada (a ação sairia carimbada com a fase nova).
+  // anyPhase: perguntas que não dependem da fase (sair, tirar alguém, coisas só deste celular).
+  function ask(message, okLabel = 'Sim', { anyPhase = false } = {}) {
+    const at = phaseKey();
+    return new Promise((resolve) => {
+      const d = document.createElement('dialog');
+      if (typeof d.showModal !== 'function') return resolve(confirm(message)); // navegador sem <dialog>
+      d.className = 'ask-dialog';
+      d.innerHTML = '<p class="ask-msg"></p><div class="ask-actions"><button class="btn btn-line" type="button" value="no">Cancelar</button><button class="btn btn-go" type="button" value="yes"></button></div>';
+      d.querySelector('.ask-msg').textContent = message;
+      d.querySelector('[value=yes]').textContent = okLabel;
+      d.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (b) return d.close(b.value);
+        const r = d.getBoundingClientRect();
+        const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (!inside) d.close('no'); // tocou fora da caixa
+      });
+      d.addEventListener('close', () => {
+        d.remove();
+        const yes = d.returnValue === 'yes';
+        const moved = !anyPhase && phaseKey() !== at;
+        if (yes && moved) toast('A partida andou enquanto você decidia. Confira e tente de novo.');
+        resolve(yes && !moved);
+      });
+      document.body.append(d);
+      d.showModal();
+      d.querySelector('[value=no]').focus(); // Enter sem querer não confirma nada destrutivo
+    });
+  }
+
   function toast(msg) {
     $toast.textContent = msg;
     $toast.classList.add('show');
@@ -189,7 +224,7 @@
     S.draft = '';
     render();
   });
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
     switch (el.dataset.action) {
@@ -221,7 +256,7 @@
         else S.phase = 'talk';
         break;
       case 'reveal':
-        if (!confirm('Já votaram? Revelar o impostor para todo mundo?')) return;
+        if (!(await ask('Já votaram? Revelar o impostor para todo mundo?'))) return;
         S.phase = 'reveal';
         break;
       case 'setup':
