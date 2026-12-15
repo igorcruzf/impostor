@@ -66,6 +66,8 @@
     toastTimer = setTimeout(() => $toast.classList.remove('show'), 2600);
   }
   const basePath = location.pathname.replace(/index\.html$/, '');
+  const passaBtn = (id) => (window.Mesa ? Mesa.botaoPassa(id, 'kick-btn') : ''); // "Passar a organização", só para quem organiza
+  const trocaBtn = (cls) => (window.Mesa ? Mesa.botao(cls) : ''); // "Trocar de jogo"
   const inviteUrl = (code) => `${location.origin}${basePath}?sala=${code}`;
 
   function act(type, data) {
@@ -98,6 +100,7 @@
     S.room = room;
     S.joining = joining || null;
     room.subscribe(onRoomChange);
+    if (window.Mesa) Mesa.conecta(GAME.id, room, { convite: inviteUrl(room.code) });
     room.start().catch((e) => {
       if (S.room === room) goHome('', e.message);
     });
@@ -107,6 +110,7 @@
     return room;
   }
   function closeRoom() {
+    if (window.Mesa) Mesa.desconecta();
     if (S.room) S.room.close();
     Object.assign(S, { room: null, state: null, joining: null, claim: null, peopleOpen: false });
   }
@@ -146,8 +150,8 @@
     S.state = cur.player && cur.state ? { ...I.viewFor(cur.state, cur.me, cur.roster, (id) => room.isOnline(id), TEMAS), code: room.code } : null;
     render();
   }
-  function createRoom(name) {
-    const room = openRoom(Salas.newCode());
+  function createRoom(name, code = Salas.newCode()) {
+    const room = openRoom(code);
     S.creating = true;
     try {
       room.create(name, {});
@@ -263,7 +267,7 @@
         <h2>Chame a turma</h2>
         <p class="hint">Quem for jogar entra pelo link ou digita o código. Fechou o app? Abra de novo: volta para a mesma sala.</p>
         <div class="code-tiles" aria-label="Código da sala ${st.code.split('').join(' ')}">${st.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
-        <button class="btn btn-line" data-action="share">Enviar convite</button>
+        <div class="convite"><button class="btn btn-line" data-action="share">Convidar</button>${trocaBtn('btn btn-line')}</div>
         <ol class="names">${st.players.map((p) => `<li>${h(p.name)}${p.id === st.hostId ? ' <small>organiza</small>' : ''}${p.away ? ' <small>ausente</small>' : ''}</li>`).join('')}</ol>
         ${settingsBlock(st)}
         ${isHost(st)
@@ -278,28 +282,31 @@
   }
 
   function wordView(st) {
-    if (!st.inRound) return `<section class="stage"><h2>Rodada em andamento</h2><p class="hint">Você entrou no meio: joga a partir da próxima rodada.</p>${orderList(st)}</section>`;
+    // Quem organiza pode ter entrado no meio da rodada: os botões dele valem mesmo só assistindo.
+    const abreVoto = isHost(st) ? '<button class="btn btn-go" data-action="openVote">Todo mundo falou: votar</button>' : '<p class="hint center">Quem organiza abre a votação quando todo mundo tiver falado.</p>';
+    if (!st.inRound) return `<section class="stage"><h2>Rodada em andamento</h2><p class="hint">Você entrou no meio: joga a partir da próxima rodada.</p>${orderList(st)}${abreVoto}</section>`;
     return `
       <section class="stage">
         <p class="kicker">Rodada ${st.rounds}</p>
         ${secretCard(st)}
         <p class="hint">${st.starter === st.me ? '<b>Você começa!</b> ' : `<b>${nameOf(st, st.starter)}</b> começa. `}Cada um fala <b>uma palavra</b> ligada à secreta, na ordem. Pode dar mais de uma volta.</p>
         ${orderList(st)}
-        ${isHost(st) ? '<button class="btn btn-go" data-action="openVote">Todo mundo falou: votar</button>' : '<p class="hint center">Quem organiza abre a votação quando todo mundo tiver falado.</p>'}
+        ${abreVoto}
       </section>`;
   }
 
   function voteView(st) {
     const players = st.order.filter((id) => !st.gone.includes(id));
     const total = players.length;
-    if (!st.inRound) return `<section class="stage"><h2>Votação</h2><p class="hint">${st.voted.length} de ${total} votaram.</p></section>`;
+    const fechaVoto = isHost(st) ? `<button class="link" data-action="closeVote" ${st.voted.length ? '' : 'disabled'}>Encerrar a votação agora</button>` : '';
+    if (!st.inRound) return `<section class="stage"><h2>Votação</h2><p class="hint">${st.voted.length} de ${total} votaram.</p>${fechaVoto}</section>`;
     return `
       <section class="stage">
         <h2>Quem é o impostor?</h2>
         <p class="hint">${st.myVote ? `Você votou em <b>${nameOf(st, st.myVote)}</b>. Pode trocar até todo mundo votar.` : 'Toque em quem você acha que está blefando.'}</p>
         <div class="targets">${players.filter((id) => id !== st.me).map((id) => `<button class="target${st.myVote === id ? ' on' : ''}" data-action="vote" data-id="${h(id)}">${nameOf(st, id)}${st.voted.includes(id) ? '<small>já votou</small>' : ''}</button>`).join('')}</div>
         <p class="status">${st.voted.length} de ${total} votaram</p>
-        ${isHost(st) ? `<button class="link" data-action="closeVote" ${st.voted.length ? '' : 'disabled'}>Encerrar a votação agora</button>` : ''}
+        ${fechaVoto}
         <details class="peek-again"><summary>Ver minha palavra de novo</summary>${secretCard(st)}</details>
       </section>`;
   }
@@ -333,6 +340,7 @@
         ${imps.length ? `<p class="imps">${imps.length > 1 ? 'Impostores' : 'Impostor'}: ${imps.map((id) => `<b>${nameOf(st, id)}</b>`).join(' e ')}</p>` : ''}
         ${!r.void ? `<ol class="tally">${ranked.map((id) => `<li class="${imps.includes(id) ? 'imp' : ''}"><span>${nameOf(st, id)}</span><b>${counts[id] || 0} voto${counts[id] === 1 ? '' : 's'}</b></li>`).join('')}</ol>` : ''}
         ${isHost(st) && !(r.caught && !st.guess) ? '<button class="btn btn-go" data-action="start">Nova rodada</button><button class="btn btn-line" data-action="lobby">Mudar temas e opções</button>' : '<p class="hint center">Quem organiza começa a próxima rodada.</p>'}
+        ${trocaBtn('btn btn-line')}
       </section>`;
   }
 
@@ -373,7 +381,7 @@
           ${others.length ? others.map((p) => {
             const k = S.room.kickStatus(p.id);
             const status = [p.id === st.hostId ? 'organiza' : '', p.away ? 'ausente' : p.online ? '' : 'sem conexão'].filter(Boolean).join(', ');
-            return `<li><span class="kick-name">${h(p.name)}${status ? `<small>${status}</small>` : ''}${k.votes ? `<small>${k.votes} de ${k.needed} votos para sair</small>` : ''}</span><button class="kick-btn${k.mine ? ' on' : ''}" data-action="kick" data-id="${h(p.id)}" data-vote="${!k.mine}">${k.mine ? 'Desfazer voto' : 'Votar para tirar'}</button></li>`;
+            return `<li><span class="kick-name">${h(p.name)}${status ? `<small>${status}</small>` : ''}${k.votes ? `<small>${k.votes} de ${k.needed} votos para sair</small>` : ''}</span><button class="kick-btn${k.mine ? ' on' : ''}" data-action="kick" data-id="${h(p.id)}" data-vote="${!k.mine}">${k.mine ? 'Desfazer voto' : 'Votar para tirar'}</button>${passaBtn(p.id)}</li>`;
           }).join('') : '<li class="kick-empty">Só você por aqui.</li>'}
         </ul>
         <button class="btn btn-line" data-action="peopleClose">Fechar</button>
@@ -509,6 +517,7 @@
         render();
         break;
       case 'share': {
+        if (window.Mesa && Mesa.convite()) return;
         const url = inviteUrl(st.code);
         if (navigator.share) {
           try { await navigator.share({ title: 'Impostor', text: `Bora jogar? Sala ${st.code}`, url }); return; } catch { /* cancelado */ }
@@ -608,5 +617,10 @@
 
   const urlCode = Salas.normalizeCode(params.get('sala') || '');
   if (urlCode && Salas.recentRooms(GAME.id).some((r) => r.code === urlCode && r.playerId)) openRoom(urlCode);
-  else render();
+  // Senão, a turma pode ter vindo de outro jogo da Igoteca: entra direto na sala nova (mesa.js).
+  else if (!window.Mesa || !Mesa.recebe(GAME.id, {
+    cria: (nome, code) => createRoom(nome, code),
+    entra: (nome, code) => openRoom(code, { name: nome }),
+    erro: goHome,
+  })) render();
 })();
