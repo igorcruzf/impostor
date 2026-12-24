@@ -6,7 +6,7 @@
 
   const I = Impostor;
   const TEMAS = IMPOSTOR_TEMAS;
-  const { TALK, play, label, secret, openCard, crowd, order, options, howto } = ImpostorPieces;
+  const { TALK, play, label, secret, openCard, crowd, order, options, rules, howto } = ImpostorPieces;
 
   const { S, $app, h, list, ask, buzz, act, isHost, trocaBtn, resumeBox, homeForm, start } = Base.game({
     game: I.definition(TEMAS),
@@ -17,6 +17,7 @@
     end: { ask: 'Encerrar a rodada? A mesa volta para a espera.', action: 'lobby' },
     box: 'card',
     home: homeView,
+    rules,
     screen: (st) => ({ lobby: lobbyView, word: wordView, vote: voteView, reveal: revealView }[st.phase](st)),
     needsMe: (st) => (st.phase === 'vote' ? st.inRound && !st.myVote : st.guessing && st.result.top === st.me),
     before(st, moved) { if (moved) S.peek = false; },

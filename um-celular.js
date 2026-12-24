@@ -6,7 +6,7 @@
   const I = Impostor;
   const TEMAS = IMPOSTOR_TEMAS;
   const { h, plural, list, ask, toast, rest, resting } = Base;
-  const { TALK, play, big, secret, openCard, order, options, howto } = ImpostorPieces;
+  const { TALK, play, big, secret, openCard, order, options, rules, howto } = ImpostorPieces;
   const $app = document.getElementById('app');
   const KEY = 'impostor:um-celular';
 
@@ -147,6 +147,7 @@
     const root = document.documentElement;
     root.dataset.screen = S.phase === 'setup' ? 'home' : 'game';
     root.dataset.phase = S.phase;
+    window.Mesa?.regras?.(S.phase === 'setup' ? null : rules()); // durante a partida, elas abrem numa aba na borda da tela
     if (before && before !== screen) {
       rest();
       window.scrollTo({ top: 0 });

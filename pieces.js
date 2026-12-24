@@ -63,17 +63,16 @@
       ${edit ? '' : '<p class="hint small">Quem organiza escolhe as opções.</p>'}`;
   }
 
-  const howto = () => `
-    <details class="howto">
-      <summary>Como se joga</summary>
+  /** As regras: na tela inicial, na sala de espera e no meio da partida (aba "Mesa", ou "Regras" num celular só). */
+  const rules = () => `
       <ol>
         <li>Todo mundo recebe a mesma palavra secreta. Menos o <b>impostor</b>: ele só sabe que é impostor (e, se quiserem, o tema).</li>
         <li>Na ordem que aparece, cada um fala <b>uma palavra</b> ligada à secreta. Nem óbvia demais (o impostor descobre), nem estranha demais (vão achar que é você).</li>
         <li>O impostor finge que sabe e tenta descobrir a palavra pelas pistas dos outros. Dá para fazer mais de uma volta.</li>
         <li>Votação: todo mundo aponta quem acha que é o impostor. O mais votado é revelado.</li>
         <li>Pegaram o impostor? Ele ainda pode chutar a palavra em voz alta: se acertar, vence mesmo assim. Não pegaram? Impostor vence.</li>
-      </ol>
-    </details>`;
+      </ol>`;
+  const howto = () => `<details class="howto"><summary>Como se joga</summary>${rules()}</details>`;
 
-  window.ImpostorPieces = { TALK, play, big, label, secret, openCard, crowd, order, options, howto };
+  window.ImpostorPieces = { TALK, play, big, label, secret, openCard, crowd, order, options, rules, howto };
 })();
