@@ -11,8 +11,8 @@ Jogue em **https://igorcruzf.github.io/impostor/**.
 2. Na ordem sorteada, cada um fala **uma palavra** ligada à secreta: nem óbvia demais (o impostor
    descobre), nem estranha demais (vão achar que é você). Dá para fazer mais de uma volta.
 3. Todo mundo vota em quem acha que é o impostor. O mais votado é revelado; empate não pega ninguém.
-4. Pegaram o impostor? Ele ainda pode chutar a palavra: se acertar, vence mesmo assim. Não pegaram?
-   O impostor vence.
+4. Pegaram o impostor? Ele ainda pode chutar a palavra em voz alta: se acertar, vence mesmo assim.
+   Depois do chute, alguém toca em "Mostrar a palavra". Não pegaram? O impostor vence.
 
 ## Dois jeitos de jogar
 
@@ -37,4 +37,9 @@ npm test        # regras (node --test)
 npm start       # servidor local em http://localhost:3000
 ```
 
-A sala usa `vendor/salas.js` (log de eventos replicado por um retransmissor).
+A sala usa `vendor/salas.js` (log de eventos replicado por um retransmissor). `pieces.js` tem o que é
+igual nos dois jeitos de jogar: o cartão, a ordem de falar, as opções.
+
+`/mesa.js` (a aba "Mesa") e `/base.js` (a sala, os toques e a arrumação das telas) são da
+[Igoteca](https://github.com/igorcruzf/igorcruzf.github.io), os mesmos em todos os jogos. Vêm da pasta
+`igorcruzf.github.io`, se ela estiver ao lado desta, ou do site.

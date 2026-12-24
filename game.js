@@ -1,16 +1,18 @@
 // Impostor — regras. Todo mundo recebe a mesma palavra secreta, menos o impostor (ou os impostores),
 // que só sabe que é impostor (e, se a mesa quiser, o tema). Cada um fala uma palavra ligada à
-// secreta; depois todo mundo vota em quem acha que é o impostor. Pego, o impostor ainda pode
-// chutar a palavra: se acertar, vence mesmo assim.
+// secreta; depois todo mundo vota em quem acha que é o impostor. Pego, o impostor ainda pode chutar a
+// palavra em voz alta: se acertar, vence mesmo assim. Quem ouve é a mesa; o jogo só mostra a palavra
+// depois do chute, quando alguém toca.
 //
 // `definition` é a versão em sala (vendor/salas.js): um log de eventos que todo celular aplica igual;
-// toda ação leva `step` e toque de fase passada é recusado. `drawWord` e `norm` servem também ao modo
-// de um celular só.
+// toda ação leva `step` e toque de fase passada é recusado. `drawWord` serve também ao modo de um
+// celular só.
 (function (root) {
   'use strict';
 
   const MIN_PLAYERS = 3;
   const MAX_PLAYERS = 20;
+  const RULES = 2;
 
   class GameError extends Error {}
   const fail = (msg) => {
@@ -19,18 +21,6 @@
 
   /** Quantos impostores cabem na mesa: 1 até 5 pessoas, 2 até 8, 3 a partir de 9. */
   const maxImpostors = (n) => (n <= 5 ? 1 : n <= 8 ? 2 : 3);
-
-  /** Texto sem acento, minúsculo, sem pontuação e sem artigo: para conferir o chute do impostor. */
-  function norm(s) {
-    return String(s || '')
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ' ')
-      .replace(/\b(o|a|os|as|um|uma|de|da|do)\b/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   /**
    * Sorteia tema e palavra entre os temas escolhidos (todos, se nenhum), sem repetir as já usadas.
@@ -52,13 +42,16 @@
     return { tema, i };
   }
 
-  /** Número de versão que muda quando os temas ou as palavras mudam (salas avisa celular desatualizado). */
-  function versionOf(TEMAS) {
-    let x = 2166136261;
-    const s = JSON.stringify(TEMAS.map((t) => [t.id, t.palavras]));
-    for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
-    return 1 + (x % 1000000);
+  /** Um número que muda quando os temas ou as palavras mudam. */
+  function bankPrint(temas) {
+    const s = JSON.stringify(temas.map((t) => [t.id, t.palavras]));
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h % 100000;
   }
+
+  /** Pegaram um impostor, e a palavra ainda não foi mostrada: ele pode chutar. */
+  const lastChance = (st) => st.phase === 'reveal' && !!st.result.caught && !st.shown;
 
   function definition(TEMAS) {
     const byId = (id) => TEMAS.find((t) => t.id === id);
@@ -82,7 +75,10 @@
       st.result = { void: true, why };
       next(st, 'reveal');
     }
-    const waitingGuess = (st) => st.phase === 'reveal' && !!st.result && !!st.result.caught && !st.guess;
+    function showWord(st) {
+      st.shown = true;
+      st.step += 1;
+    }
     function maybeResolve(st, ctx) {
       const voters = live(st, ctx);
       if (voters.length && voters.every((id) => st.votes[id])) resolve(st);
@@ -90,11 +86,13 @@
 
     return {
       id: 'impostor',
-      version: versionOf(TEMAS),
+      // suba RULES quando mudar o resultado de algum evento (celulares com versões diferentes
+      // divergiriam). Mudar os temas ou as palavras também muda a versão, sozinho.
+      version: RULES * 100000 + bankPrint(TEMAS),
       maxPlayers: MAX_PLAYERS,
 
       setup() {
-        return { phase: 'lobby', step: 0, settings: { temas: [], impostors: 1, hint: true }, used: [], round: null, votes: {}, result: null, guess: null, rounds: 0 };
+        return { phase: 'lobby', step: 0, settings: { temas: [], impostors: 1, hint: true }, used: [], round: null, votes: {}, result: null, shown: false, rounds: 0 };
       },
 
       apply(st, ev, ctx) {
@@ -110,9 +108,9 @@
           case '$leave': {
             const id = d.player;
             if (!st.round || !st.round.players.includes(id)) return;
-            if (st.phase === 'reveal' && st.result && st.result.caught && !st.guess && st.result.top === id) {
-              st.guess = { by: id, text: '', right: false, gaveUp: true };
-              return;
+            if (lastChance(st) && st.result.top === id) {
+              st.result.fled = true; // saiu sem chutar
+              return showWord(st);
             }
             delete st.votes[id];
             for (const [v, t] of Object.entries(st.votes)) if (t === id) delete st.votes[v];
@@ -143,7 +141,7 @@
           case 'start': {
             if (pid !== hostId()) fail('Só quem organiza começa a rodada.');
             if (st.phase !== 'lobby' && st.phase !== 'reveal') fail('A rodada já começou.');
-            if (waitingGuess(st)) fail('Espere o impostor chutar a palavra.');
+            if (lastChance(st)) fail('Espere o impostor chutar a palavra.');
             const players = ctx.roster.present().map((p) => p.id);
             if (players.length < MIN_PLAYERS) fail(`Precisa de pelo menos ${MIN_PLAYERS} pessoas.`);
             const k = Math.min(st.settings.impostors, maxImpostors(players.length));
@@ -155,7 +153,7 @@
             st.round = { tema: w.tema, i: w.i, players, impostors, starter, order: [...players.slice(s), ...players.slice(0, s)], hint: st.settings.hint };
             st.votes = {};
             st.result = null;
-            st.guess = null;
+            st.shown = false;
             st.rounds += 1;
             return next(st, 'word');
           }
@@ -179,29 +177,19 @@
             if (!Object.keys(st.votes).length) fail('Ninguém votou ainda.');
             return resolve(st);
           }
-          case 'guess': {
-            if (st.phase !== 'reveal' || !st.result || !st.result.caught) fail('Agora não.');
-            if (pid !== st.result.top) fail('Só o impostor que foi pego chuta a palavra.');
-            if (st.guess) fail('Você já chutou.');
-            const text = String(d.text || '').trim().slice(0, 40);
-            if (!text) fail('Escreva o seu chute.');
-            st.guess = { by: pid, text, right: norm(text) === norm(byId(st.round.tema).palavras[st.round.i]) };
-            return;
-          }
-          case 'giveUp': {
-            if (pid !== hostId()) fail('Só quem organiza.');
-            if (!waitingGuess(st)) fail('Agora não.');
-            st.guess = { by: st.result.top, text: '', right: false, gaveUp: true };
-            return;
+          case 'showWord': {
+            if (!lastChance(st)) fail('Agora não.');
+            if (pid === st.result.top) fail('Quem foi pego só chuta: outra pessoa mostra a palavra.');
+            if (!inRound && pid !== hostId()) fail('Você não está nesta rodada.');
+            return showWord(st);
           }
           case 'lobby': {
             if (pid !== hostId()) fail('Só quem organiza.');
-            if (st.phase !== 'reveal') fail('Agora não.');
-            if (waitingGuess(st)) fail('Espere o impostor chutar a palavra.');
+            if (st.phase === 'lobby') fail('Agora não.');
             st.round = null;
             st.votes = {};
             st.result = null;
-            st.guess = null;
+            st.shown = false;
             return next(st, 'lobby');
           }
           default:
@@ -211,20 +199,16 @@
     };
   }
 
-  /** Quem ganhou a rodada (null enquanto o impostor pego ainda pode chutar). */
-  function outcome(result, guess) {
-    if (!result) return null;
-    if (result.void) return 'nula';
-    if (!result.caught) return 'impostor';
-    if (!guess) return null;
-    return guess.right ? 'impostor' : 'grupo';
-  }
-
-  /** O que cada celular vê: a palavra (ou que é impostor); votos e impostores só na revelação. */
+  /**
+   * O que cada celular vê: a palavra (ou que é impostor); votos e impostores só na revelação. Enquanto o impostor
+   * pego pode chutar, a palavra continua só com o grupo.
+   */
   function viewFor(st, pid, roster, isOnline, TEMAS) {
     const host = roster.host();
     const r = st.round;
     const reveal = st.phase === 'reveal';
+    const guessing = lastChance(st);
+    const open = reveal && !guessing;
     const mine = r && r.players.includes(pid);
     const isImp = !!(mine && r.impostors.includes(pid));
     const tema = r ? TEMAS.find((t) => t.id === r.tema) : null;
@@ -238,24 +222,20 @@
       settings: st.settings,
       rounds: st.rounds,
       inRound: !!mine,
-      role: mine ? (isImp ? 'impostor' : 'grupo') : null,
-      word: r && ((mine && !isImp) || reveal) ? tema.palavras[r.i] : null,
-      tema: r && ((mine && (!isImp || r.hint)) || reveal) ? { id: tema.id, nome: tema.nome, emoji: tema.emoji } : null,
+      word: r && ((mine && !isImp) || open) ? tema.palavras[r.i] : null,
+      tema: r && ((mine && (!isImp || r.hint)) || open) ? { id: tema.id, nome: tema.nome, emoji: tema.emoji } : null,
       impostorCount: r ? r.impostors.length : 0,
       order: r ? r.order : [],
-      starter: r ? r.starter : null,
       gone: r ? r.players.filter((id) => !roster.get(id) || roster.get(id).left) : [],
       voted: Object.keys(st.votes),
       myVote: st.votes[pid] || null,
-      votes: reveal ? { ...st.votes } : null,
       impostors: reveal && r ? r.impostors : null,
       result: reveal ? st.result : null,
-      guess: reveal ? st.guess : null,
-      outcome: reveal ? outcome(st.result, st.guess) : null,
+      guessing,
     };
   }
 
-  const api = { versionOf, definition, viewFor, drawWord, norm, outcome, maxImpostors, MIN_PLAYERS, MAX_PLAYERS, GameError };
+  const api = { definition, viewFor, drawWord, maxImpostors, MIN_PLAYERS, MAX_PLAYERS, GameError };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Impostor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
