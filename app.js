@@ -58,7 +58,7 @@
   function homeView() {
     return `
       <header class="hero">
-        <p class="kicker">jogo de blefe · de 3 a 20 pessoas</p>
+        <p class="kicker">jogo de blefe · 3 pessoas ou mais</p>
         <h1 class="logo">Impos<span>tor</span></h1>
         <p class="tagline">Todo mundo sabe a palavra secreta. Quase todo mundo. Fale uma pista, descubra quem está blefando… ou blefe você.</p>
       </header>

@@ -173,7 +173,6 @@
     const nm = S.draft.trim();
     if (!nm) return;
     if (S.names.some((x) => x.toLowerCase() === nm.toLowerCase())) return toast('Esse nome já está na lista.');
-    if (S.names.length >= I.MAX_PLAYERS) return toast(`No máximo ${I.MAX_PLAYERS} pessoas.`);
     S.names.push(nm);
     S.draft = '';
     render();

@@ -11,8 +11,7 @@
   'use strict';
 
   const MIN_PLAYERS = 3;
-  const MAX_PLAYERS = 20;
-  const RULES = 2;
+  const RULES = 3;
 
   class GameError extends Error {}
   const fail = (msg) => {
@@ -89,7 +88,7 @@
       // suba RULES quando mudar o resultado de algum evento (celulares com versões diferentes
       // divergiriam). Mudar os temas ou as palavras também muda a versão, sozinho.
       version: RULES * 100000 + bankPrint(TEMAS),
-      maxPlayers: MAX_PLAYERS,
+      // sem maxPlayers: entra quem quiser
 
       setup() {
         return { phase: 'lobby', step: 0, settings: { temas: [], impostors: 1, hint: true }, used: [], round: null, votes: {}, result: null, shown: false, rounds: 0 };
@@ -235,7 +234,7 @@
     };
   }
 
-  const api = { definition, viewFor, drawWord, maxImpostors, MIN_PLAYERS, MAX_PLAYERS, GameError };
+  const api = { definition, viewFor, drawWord, maxImpostors, MIN_PLAYERS, GameError };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Impostor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 # Impostor
 
-Jogo de blefe para 3 a 20 pessoas. Todo mundo recebe a mesma palavra secreta, menos o impostor (ou
+Jogo de blefe para 3 pessoas ou mais. Todo mundo recebe a mesma palavra secreta, menos o impostor (ou
 os impostores), que só sabe que é impostor e, se a mesa quiser, o tema.
 
 Jogue em **https://igorcruzf.github.io/impostor/**.
