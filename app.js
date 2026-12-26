@@ -14,6 +14,7 @@
     live: ['word', 'vote', 'reveal'],
     avatar: true,
     view: (cur, online) => I.viewFor(cur.state, cur.me, cur.roster, online, TEMAS),
+    results: I.results,
     own: () => ({ peek: false }), // segurando o cartão
     end: { ask: 'Encerrar a rodada? A mesa volta para a espera.', action: 'lobby' },
     box: 'card',

@@ -199,6 +199,16 @@
   }
 
   /**
+   * Não pegaram: vencem os impostores. Pegaram: vence o grupo, quando a palavra aparece. O último palpite é falado e quem julga é
+   * a mesa, então, se o impostor pego acertou, só ela sabe: aqui fica como vitória do grupo.
+   */
+  function results(st) {
+    if (st.phase !== 'reveal' || st.result.void || lastChance(st)) return null;
+    const { players, impostors } = st.round;
+    return { by: Object.fromEntries(players.map((id) => [id, impostors.includes(id) === !st.result.caught ? 'won' : 'lost'])) };
+  }
+
+  /**
    * O que cada celular vê: a palavra (ou que é impostor); votos e impostores só na revelação. Enquanto o impostor
    * pego pode chutar, a palavra continua só com o grupo.
    */
@@ -234,7 +244,7 @@
     };
   }
 
-  const api = { definition, viewFor, drawWord, maxImpostors, MIN_PLAYERS, GameError };
+  const api = { definition, results, viewFor, drawWord, maxImpostors, MIN_PLAYERS, GameError };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Impostor = api;
 })(typeof window !== 'undefined' ? window : globalThis);
