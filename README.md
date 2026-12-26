@@ -40,6 +40,6 @@ npm start       # servidor local em http://localhost:3000
 A sala usa `vendor/salas.js` (log de eventos replicado por um retransmissor). `pieces.js` tem o que é
 igual nos dois jeitos de jogar: o cartão, a ordem de falar, as opções.
 
-`/mesa.js` (a aba "Mesa") e `/base.js` (a sala, os toques e a arrumação das telas) são da
+`/mesa.js` (a aba "Mesa"), `/avatar.js` (o avatar de cada pessoa) e `/base.js` (a sala, os toques e a arrumação das telas) são da
 [Igoteca](https://github.com/igorcruzf/igorcruzf.github.io), os mesmos em todos os jogos. Vêm da pasta
 `igorcruzf.github.io`, se ela estiver ao lado desta, ou do site.

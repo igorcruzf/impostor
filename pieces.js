@@ -8,9 +8,10 @@
 
   const TALK = 'Cada um fala <b>uma palavra</b> ligada à secreta, na ordem. Pode dar mais de uma volta.';
 
-  /** Uma tela da partida: o que se lê, a peça e os botões. */
-  const play = ({ kicker, title, lead, piece, buttons }) => `
-    <section class="painel">
+  /** Uma tela da partida: o que se lê, a peça e os botões. `faces`: os rostos de quem o título fala. */
+  const play = ({ kicker, title, lead, faces, piece, buttons }) => `
+    <section class="painel${faces ? ' with-faces' : ''}">
+      ${faces ? `<div class="faces">${faces}</div>` : ''}
       <p class="kicker">${kicker}</p>
       <h2>${title}</h2>
       ${lead ? `<p class="hint">${lead}</p>` : ''}
@@ -43,8 +44,8 @@
   /** As listas de gente mudam de colunas com o tamanho da mesa. */
   const crowd = (n) => (n <= 5 ? 'few' : n <= 10 ? 'some' : 'many');
 
-  /** A ordem de falar. `me`: a posição de quem está olhando. */
-  const order = (names, me = -1) => `<ol class="order ${crowd(names.length)}">${names.map((n, i) => `<li${i === me ? ' class="me"' : ''}><i>${i + 1}</i><span>${h(n)}</span></li>`).join('')}</ol>`;
+  /** A ordem de falar. `me`: a posição de quem está olhando. `faces`: o rosto de cada um (num celular só, não tem). */
+  const order = (names, me = -1, faces = []) => `<ol class="order ${crowd(names.length)}">${names.map((n, i) => `<li${i === me ? ' class="me"' : ''}><i>${i + 1}</i>${faces[i] || ''}<span>${h(n)}</span></li>`).join('')}</ol>`;
 
   /** Temas, quantos impostores e a dica. `n`: quantos vão jogar. Quem não pode mexer (`edit`) só vê. */
   function options({ temas, impostors, hint }, n, edit = true) {

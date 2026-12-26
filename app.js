@@ -8,10 +8,11 @@
   const TEMAS = IMPOSTOR_TEMAS;
   const { TALK, play, label, secret, openCard, crowd, order, options, rules, howto } = ImpostorPieces;
 
-  const { S, $app, h, list, ask, buzz, act, isHost, trocaBtn, resumeBox, homeForm, start } = Base.game({
+  const { S, $app, h, list, ask, buzz, act, isHost, trocaBtn, resumeBox, homeForm, avatarBox, faceOf, start } = Base.game({
     game: I.definition(TEMAS),
     title: 'Impostor',
     live: ['word', 'vote', 'reveal'],
+    avatar: true,
     view: (cur, online) => I.viewFor(cur.state, cur.me, cur.roster, online, TEMAS),
     own: () => ({ peek: false }), // segurando o cartão
     end: { ask: 'Encerrar a rodada? A mesa volta para a espera.', action: 'lobby' },
@@ -28,9 +29,12 @@
   // ---------- componentes ----------
 
   const nameOf = (st, id) => h(st.names[id]);
+  /** O rosto do avatar. O fundo é igual para todo mundo: uma cor diferente pareceria pista. */
+  const face = (p) => `<span class="dot">${faceOf(p)}</span>`;
+  const faceIn = (st, id) => face({ id, name: st.names[id] });
   /** Quem está na rodada, na ordem de falar, sem quem saiu da sala. */
   const playing = (st) => st.order.filter((id) => !st.gone.includes(id));
-  const speakers = (st) => order(playing(st).map((id) => st.names[id]), playing(st).indexOf(st.me));
+  const speakers = (st) => order(playing(st).map((id) => st.names[id]), playing(st).indexOf(st.me), playing(st).map((id) => faceIn(st, id)));
 
   /** O cartão secreto. `mini`: numa linha só, embaixo da votação. */
   function secretCard(st, mini = false) {
@@ -43,14 +47,14 @@
   /** Quem pode ser o impostor. `cell` recebe o miolo pronto e devolve o botão (ou só o quadro, para quem assiste). */
   function targets(st, ids, cell) {
     const cols = ids.length > 8 ? 3 : 2;
-    return `<div class="targets" style="--cols:${cols};--rows:${Math.ceil(ids.length / cols)}">${ids.map((id) => cell(id, `${nameOf(st, id)}${st.voted.includes(id) ? '<small>já votou</small>' : ''}`)).join('')}</div>`;
+    return `<div class="targets" style="--cols:${cols};--rows:${Math.ceil(ids.length / cols)}">${ids.map((id) => cell(id, `<span class="t-box${st.voted.includes(id) ? ' voted' : ''}">${faceIn(st, id)}<span class="t-name">${nameOf(st, id)}${st.voted.includes(id) ? '<small>já votou</small>' : ''}</span></span>`)).join('')}</div>`;
   }
 
   /** Os votos de cada um, do mais votado ao menos. */
   function tally(st) {
     const votes = (id) => st.result.counts[id] || 0;
     const ranked = st.order.slice().sort((a, b) => votes(b) - votes(a));
-    return `<ol class="tally ${crowd(ranked.length)}">${ranked.map((id) => `<li${st.impostors.includes(id) ? ' class="imp"' : ''}><span>${nameOf(st, id)}</span><b>${votes(id)}<small> ${votes(id) === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ol>`;
+    return `<ol class="tally ${crowd(ranked.length)}">${ranked.map((id) => `<li${st.impostors.includes(id) ? ' class="imp"' : ''}>${faceIn(st, id)}<span>${nameOf(st, id)}</span><b>${votes(id)}<small> ${votes(id) === 1 ? 'voto' : 'votos'}</small></b></li>`).join('')}</ol>`;
   }
 
   // ---------- telas ----------
@@ -64,6 +68,7 @@
       </header>
       ${resumeBox()}
       ${homeForm()}
+      ${avatarBox()}
       ${howto()}
       <a class="alt-mode" href="um-celular.html">Só tem um celular? <b>Jogar passando de mão em mão</b></a>
       <a class="igoteca-link" href="https://igorcruzf.github.io/">← Mais jogos na <b>Igoteca</b></a>`;
@@ -79,7 +84,7 @@
         <p class="hint">Quem for jogar entra pelo link ou digita o código. Fechou o app? Abra de novo: volta para a mesma sala.</p>
         <div class="code-tiles" aria-label="Código da sala ${st.code.split('').join(' ')}">${st.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
         <div class="pair"><button class="btn btn-line" data-action="share">Convidar</button>${trocaBtn('btn btn-line')}</div>
-        <ol class="names">${st.players.map((p) => `<li>${h(p.name)}${p.id === st.hostId ? ' <small>organiza</small>' : ''}${p.away ? ' <small>ausente</small>' : ''}</li>`).join('')}</ol>
+        <ol class="names">${st.players.map((p) => `<li>${face(p)}${h(p.name)}${p.id === st.hostId ? ' <small>organiza</small>' : ''}${p.away ? ' <small>ausente</small>' : ''}</li>`).join('')}</ol>
         <section class="opts">${options(st.settings, present, isHost(st))}</section>
         ${howto()}
       </section>
@@ -148,8 +153,10 @@
         <div class="pair"><button class="btn btn-line" data-action="lobby">Mudar temas e opções</button>${trocaBtn('btn btn-line')}</div>`
       : `<p class="hint center">Quem organiza começa a próxima rodada.</p>${trocaBtn('btn btn-line')}`;
     const show = !mine && (st.inRound || isHost(st)) ? '<button class="btn btn-go" data-action="showWord">Mostrar a palavra</button>' : '';
+    const { void: off, caught, top } = st.result;
     return play({
       ...verdict(st),
+      faces: off ? '' : (caught ? [top] : st.impostors).map((id) => faceIn(st, id)).join(''),
       piece: (st.guessing ? closed : openCard(st.word, st.tema)) + (st.result.void ? '' : tally(st)),
       buttons: st.guessing ? show : next,
     });
