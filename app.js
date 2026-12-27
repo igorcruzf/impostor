@@ -85,7 +85,7 @@
         <p class="hint">Quem for jogar entra pelo link ou digita o código. Fechou o app? Abra de novo: volta para a mesma sala.</p>
         <div class="code-tiles" aria-label="Código da sala ${st.code.split('').join(' ')}">${st.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
         <div class="pair"><button class="btn btn-line" data-action="share">Convidar</button>${trocaBtn('btn btn-line')}</div>
-        <ol class="names">${st.players.map((p) => `<li>${face(p)}${h(p.name)}${p.id === st.hostId ? ' <small>organiza</small>' : ''}${p.away ? ' <small>ausente</small>' : ''}</li>`).join('')}</ol>
+        <ol class="names">${st.players.map((p) => `<li data-pessoa="${h(p.id)}">${face(p)}${h(p.name)}${p.id === st.hostId ? ' <small>organiza</small>' : ''}${p.away ? ' <small>ausente</small>' : ''}</li>`).join('')}</ol>
         <section class="opts">${options(st.settings, present, isHost(st))}</section>
         ${howto()}
       </section>
